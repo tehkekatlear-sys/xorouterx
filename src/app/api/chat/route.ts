@@ -12,13 +12,14 @@ const chatRequestSchema = z.object({
     z.object({
       role: z.enum(["user", "assistant", "system"]),
       content: z.string(),
+      reasoning: z.string().default(""), // Optional reasoning field
     })
   ),
   systemPrompt: z.string(),
   branchFromIndex: z.number().optional(), // If present, a new branch is created
 });
 
-const MAX_MESSAGES_TO_SEND = 60; // Adjust this number as needed
+const MAX_MESSAGES_TO_SEND = 58; // Adjust this number as needed
 export async function POST(req: NextRequest) {
   /* const ip = req.ip ?? "127.0.0.1";
   const { success: rateLimitSuccess } = await ratelimit.limit(ip);
@@ -44,12 +45,14 @@ export async function POST(req: NextRequest) {
     }
     
     // --- API Key Rotation Logic ---
-    const availableKeys = await ApiKey.find({
+    const availableKeys = await ApiKey.find(/* {
         $or: [
             { rateLimitedUntil: { $exists: false } },
             { rateLimitedUntil: { $lt: new Date() } }
         ]
-    }).sort({ lastUsed: 1 });
+    } */).sort({ lastUsed: 1 });
+
+    console.log({availableKeys});
 
     if (availableKeys.length === 0) {
         return new Response("All API keys are currently rate-limited.", { status: 429 });
@@ -69,8 +72,13 @@ export async function POST(req: NextRequest) {
           reasoning: {
             enabled: true,
             effort: "high"
+          },
+          max_tokens: 0,
+          stream_options: {
+            include_usage: true
           }
         };
+        console.log({openRouterPayload});
 
         const response = await fetch(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -115,6 +123,7 @@ export async function POST(req: NextRequest) {
         const reader = openRouterResponse.body.getReader();
         const decoder = new TextDecoder();
         let fullResponse = "";
+        let fullReasoning = "";
 
         while (true) {
           const { done, value } = await reader.read();
@@ -126,18 +135,23 @@ export async function POST(req: NextRequest) {
             if (jsonStr === "[DONE]") continue;
             try {
               const parsed = JSON.parse(jsonStr);
+              const reasoning = parsed.choices[0]?.delta?.reasoning;
               const content = parsed.choices[0]?.delta?.content;
               if (content) {
                 fullResponse += content;
                 controller.enqueue(content);
+              }
+              if (reasoning) {
+                fullReasoning += reasoning;
+                controller.enqueue(reasoning);
               }
             } catch (e) {
               console.error("Error parsing stream chunk:", e);
             }
           }
         }
-        
-        const finalAssistantMessage = { role: "assistant" as Role, content: fullResponse };
+
+        const finalAssistantMessage = { role: "assistant" as Role, content: fullResponse, reasoning: fullReasoning };
         
         // **FIX**: Ensure branches array exists.
         if (!conversation.branches) {
@@ -160,7 +174,6 @@ export async function POST(req: NextRequest) {
         if (conversation.branches[conversation.activeBranch] && conversation.branches[conversation.activeBranch].messages.length <= 2 && !isBranching) {
           conversation.title = messages[0].content.substring(0, 50);
         }
-        console.log({conversation});
         
         await conversation.save();
         controller.close();

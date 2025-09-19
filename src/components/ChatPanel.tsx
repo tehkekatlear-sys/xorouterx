@@ -55,7 +55,7 @@ const ChatPanel = ({
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-0 md:p-6 space-y-6">
-        {messages.map((msg, index) => (
+        {messages.filter((_, idx) => !isLoading || idx > messages.length - 3).map((msg, index) => (
           <MessageBubble
             key={index}
             message={msg}
