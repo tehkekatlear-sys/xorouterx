@@ -19,7 +19,7 @@ const chatRequestSchema = z.object({
   branchFromIndex: z.number().optional(), // If present, a new branch is created
 });
 
-const MAX_MESSAGES_TO_SEND = 60; // Adjust this number as needed
+const MAX_MESSAGES_TO_SEND = 58; // Adjust this number as needed
 export async function POST(req: NextRequest) {
   /* const ip = req.ip ?? "127.0.0.1";
   const { success: rateLimitSuccess } = await ratelimit.limit(ip);
@@ -45,12 +45,14 @@ export async function POST(req: NextRequest) {
     }
     
     // --- API Key Rotation Logic ---
-    const availableKeys = await ApiKey.find({
+    const availableKeys = await ApiKey.find(/* {
         $or: [
             { rateLimitedUntil: { $exists: false } },
             { rateLimitedUntil: { $lt: new Date() } }
         ]
-    }).sort({ lastUsed: 1 });
+    } */).sort({ lastUsed: 1 });
+
+    console.log({availableKeys});
 
     if (availableKeys.length === 0) {
         return new Response("All API keys are currently rate-limited.", { status: 429 });

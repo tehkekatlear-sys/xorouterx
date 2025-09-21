@@ -92,9 +92,7 @@ export default function ChatPage() {
       });
     } catch (error) { console.error("Failed to save prompt", error); } 
     finally { setIsSavingPrompt(false); }
-  };
-
-  
+  };  
 
   const handleRegenerate = async (assistantMessageIndex: number) => {
     // We resend the history *up to the prompt* that created the assistant message.
