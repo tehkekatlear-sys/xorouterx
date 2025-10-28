@@ -66,7 +66,12 @@ export async function POST(req: NextRequest) {
 
     for (const key of availableKeys) {
         const openRouterPayload = {
-          model: "deepseek/deepseek-chat-v3.1:free",
+          // model: "deepseek/deepseek-chat-v3.1:free",
+          model: "z-ai/glm-4.5-air:free",
+          provider: {
+            allow_fallbacks: false,
+            order: ["Z.AI"]
+          },
           messages: messagesForApi,
           stream: true,
           reasoning: {
